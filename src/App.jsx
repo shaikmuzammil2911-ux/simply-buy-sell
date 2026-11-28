@@ -4,6 +4,8 @@ import Header from './components/Header';
 import Footer from './components/Footer';
 import FloatingActions from './components/FloatingActions';
 import Modals from './components/Modals';
+import AuthModal from './components/AuthModal';
+import { useApp } from './context/AppContext';
 
 // Pages
 import Home from './pages/Home';
@@ -37,6 +39,18 @@ function ScrollToTop() {
 }
 
 export default function App() {
+  const { openAuthModal } = useApp();
+
+  // Detect password reset token in URL
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const resetToken = params.get('reset_token');
+    const email = params.get('email');
+    if (resetToken) {
+      openAuthModal('reset_password', { resetToken, email });
+    }
+  }, []);
+
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 text-slate-800">
       <ScrollToTop />
@@ -79,6 +93,7 @@ export default function App() {
       <Footer />
       <FloatingActions />
       <Modals />
+      <AuthModal />
     </div>
   );
 }

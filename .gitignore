@@ -10,7 +10,12 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
-*.local
+# Screenshots / User uploads in root
+image copy *.png
+
+# Local environment
+.env.local
+.env.*.local
 
 # Editor directories and files
 .vscode/*

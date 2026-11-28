@@ -561,11 +561,11 @@ export default function MapPage() {
       </div>
 
       {/* Main Map + Side Panel Layout (Responsive Desktop Split + Mobile Dedicated Views) */}
-      <div className="flex-1 flex flex-col lg:flex-row relative overflow-hidden" style={{ minHeight: 'calc(100vh - 110px)' }}>
+      <div className="flex-1 flex flex-col lg:flex-row relative mb-8 sm:mb-0" style={{ minHeight: 'calc(100vh - 110px)' }}>
         {/* Plot List Container: Shown in Desktop split-view OR in Mobile when mobileView === 'list' */}
         <div
           className={`w-full lg:w-96 bg-white border-r-2 border-blue-200 flex-col z-10 shrink-0 shadow-xl lg:shadow-none lg:flex ${
-            mobileView === 'list' ? 'flex min-h-[calc(100vh-170px)] pb-12 overflow-y-auto' : 'hidden'
+            mobileView === 'list' ? 'flex min-h-[calc(100vh-170px)] overflow-y-auto' : 'hidden'
           }`}
         >
           <div className="p-3 bg-gradient-to-r from-blue-50 to-sky-50 border-b border-blue-200 flex items-center justify-between text-xs font-black text-navy-950 shrink-0">
@@ -576,7 +576,7 @@ export default function MapPage() {
             <span className="text-[11px] text-blue-600 font-bold hidden sm:inline">Click card to zoom</span>
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-100 p-2.5 sm:p-3 space-y-2.5">
+          <div className="flex-1 overflow-y-auto divide-y divide-slate-100 p-2.5 sm:p-3 space-y-3 pb-36">
             {filteredPlots.length === 0 ? (
               <div className="p-8 text-center text-slate-500 text-xs">
                 No plots match your selected filters. Try resetting the village or category filter.
@@ -727,9 +727,9 @@ export default function MapPage() {
             </button>
           </div>
 
-          {/* Mobile Floating Selected Plot Card (Bottom of Map) */}
+          {/* Mobile Floating Selected Plot Card (Bottom of Map, elevated to avoid clipping) */}
           {selectedPlot && (
-            <div className="lg:hidden absolute bottom-4 left-3 right-3 z-[1000] bg-white/95 backdrop-blur-md p-3 rounded-2xl shadow-2xl border-2 border-blue-300 animate-fade-in">
+            <div className="lg:hidden absolute bottom-16 left-3 right-3 z-[1000] bg-white/95 backdrop-blur-md p-3.5 rounded-2xl shadow-2xl border-2 border-blue-300 animate-fade-in">
               <div className="flex gap-2.5 relative">
                 <button
                   onClick={(e) => {

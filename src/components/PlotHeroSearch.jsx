@@ -82,16 +82,16 @@ export default function PlotHeroSearch() {
             <span>{t('hero_badge', 'Connecting Buyers & Sellers Across Locations')}</span>
           </div>
 
-          {/* Main Headline with Vibrant Gradient and Underline */}
-          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-5xl font-black tracking-tight text-navy-950 mb-4 leading-tight drop-shadow-sm">
+          {/* Main Headline with Vibrant Gradient and Underline - 100% High Contrast Visible */}
+          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-5xl font-black tracking-tight text-slate-900 mb-4 leading-tight drop-shadow-sm">
             {t('hero_title_1', 'Find the Right Property')}.{' '}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-amber-500 underline decoration-amber-400 decoration-wavy decoration-2">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-700 via-indigo-700 to-amber-600 underline decoration-amber-500 decoration-wavy decoration-2">
               {t('hero_title_2', 'Buy, Sell & Invest with Confidence.')}
             </span>
           </h1>
 
-          {/* Supporting Copy */}
-          <p className="text-base sm:text-lg font-medium text-slate-700 mb-8 max-w-3xl mx-auto leading-relaxed">
+          {/* Supporting Copy - Dark & Crystal Clear */}
+          <p className="text-base sm:text-lg font-bold text-slate-800 mb-8 max-w-3xl mx-auto leading-relaxed">
             {t('hero_desc', 'Explore residential plots, commercial properties, houses, apartments and more across multiple locations. Discover the right property with information that helps you make informed decisions.')}
           </p>
 

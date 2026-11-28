@@ -16,12 +16,22 @@ import {
   Building,
   CheckCircle2,
   ChevronDown,
-  Layers
+  Layers,
+  User
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export default function Header() {
-  const { siteSettings, currentLanguage, setCurrentLanguage, availableLanguages, t } = useApp();
+  const {
+    siteSettings,
+    currentLanguage,
+    setCurrentLanguage,
+    availableLanguages,
+    t,
+    currentUser,
+    logoutUser,
+    openAuthModal
+  } = useApp();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -53,12 +63,12 @@ export default function Header() {
     return () => document.removeEventListener('click', handleClickOutside);
   }, [langMenuOpen]);
 
-  // Strictly: Home, Our Moto, Sell, Buy, Contact (Sell before Buy)
+  // Strictly: Home, Our Motto, Buy, Sell, Contact (Buy before Sell as per reference image 3)
   const navLinks = [
     { name: t('nav_home', 'Home'), path: '/' },
-    { name: t('nav_motto', 'Our Moto'), path: '/motto' },
-    { name: t('nav_sell', 'Sell'), path: '/sell' },
+    { name: t('nav_motto', 'Our Motto'), path: '/motto' },
     { name: t('nav_buy', 'Buy'), path: '/buy' },
+    { name: t('nav_sell', 'Sell'), path: '/sell' },
     { name: t('nav_contact', 'Contact'), path: '/contact' },
   ];
 
@@ -112,8 +122,36 @@ export default function Header() {
             ))}
           </div>
 
-          {/* Right Language Selector on Desktop */}
-          <div className="hidden lg:flex items-center gap-2 z-10" id="lang-selector-container">
+          {/* Right Language Selector & Sign In Button on Desktop */}
+          <div className="hidden lg:flex items-center gap-3 z-10" id="lang-selector-container">
+            {/* Sign In / User Chip */}
+            {currentUser ? (
+              <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 py-1.5 px-3 rounded-xl shadow-xs">
+                <div className="w-7 h-7 rounded-full bg-blue-600 text-white font-black text-xs flex items-center justify-center">
+                  {currentUser.fullName ? currentUser.fullName[0].toUpperCase() : (currentUser.username ? currentUser.username[0].toUpperCase() : 'U')}
+                </div>
+                <span className="text-xs font-bold text-slate-800 max-w-[100px] truncate">
+                  {currentUser.fullName || currentUser.username}
+                </span>
+                <button
+                  type="button"
+                  onClick={logoutUser}
+                  className="text-[11px] text-rose-600 hover:text-rose-700 font-bold ml-1 hover:underline"
+                  title="Sign Out"
+                >
+                  Logout
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAuthModal('signin')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black shadow-md shadow-blue-500/20 transition-all hover:-translate-y-0.5"
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>Sign In</span>
+              </button>
+            )}
             <div className="relative">
               <button
                 type="button"
@@ -183,6 +221,43 @@ export default function Header() {
                 >
                   <X className="w-6 h-6" />
                 </button>
+              </div>
+
+              {/* User Account Bar in Mobile Drawer */}
+              <div className="mb-4 pb-4 border-b border-blue-100">
+                {currentUser ? (
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-blue-50 border border-blue-200">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-black text-sm flex items-center justify-center">
+                        {currentUser.fullName ? currentUser.fullName[0].toUpperCase() : 'U'}
+                      </div>
+                      <div>
+                        <div className="text-xs font-black text-slate-800">{currentUser.fullName || currentUser.username}</div>
+                        <div className="text-[10px] text-slate-500">{currentUser.email}</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        logoutUser();
+                        setMobileMenuOpen(false);
+                      }}
+                      className="text-xs font-bold text-rose-600 hover:underline"
+                    >
+                      Logout
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      openAuthModal('signin');
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-black flex items-center justify-center gap-2 shadow-md shadow-blue-500/20"
+                  >
+                    <User className="w-4 h-4" />
+                    <span>Sign In to Your Account</span>
+                  </button>
+                )}
               </div>
 
               {/* Links List */}

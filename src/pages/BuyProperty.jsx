@@ -40,7 +40,16 @@ import { useApp } from '../context/AppContext';
 import { amaravatiVillages, propertyCategories } from '../data/mockData';
 
 export default function BuyProperty() {
-  const { properties, addToCompare, removeFromCompare, isInCompare, getWhatsAppLink, showToast } = useApp();
+  const {
+    properties,
+    addToCompare,
+    removeFromCompare,
+    isInCompare,
+    getWhatsAppLink,
+    showToast,
+    currentUser,
+    openAuthModal
+  } = useApp();
   const [searchParams] = useSearchParams();
 
   // Primary State/District/Type dropdowns from image copy 8
@@ -821,7 +830,7 @@ export default function BuyProperty() {
 
                   {/* REQUEST PROPERTY CONTACT / OWNER DETAILS CTA */}
                   <div className="pt-2">
-                    {isOtpVerified ? (
+                    {currentUser || isOtpVerified ? (
                       <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-emerald-900 space-y-3 animate-fade-in">
                         <div className="flex items-center gap-2 text-xs font-black text-emerald-800">
                           <Unlock className="w-4 h-4 text-emerald-600" />
@@ -854,11 +863,11 @@ export default function BuyProperty() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setOtpModalOpen(true)}
+                        onClick={() => openAuthModal('signin')}
                         className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-600 hover:to-orange-600 text-white font-black text-sm shadow-lg shadow-amber-500/30 flex items-center justify-center gap-2 ring-4 ring-amber-100 transition-all hover:scale-[1.01]"
                       >
                         <Lock className="w-4 h-4 text-amber-100" />
-                        <span>Request Property Contact (Login with OTP)</span>
+                        <span>Request Property Contact (Sign In / Register)</span>
                       </button>
                     )}
                   </div>
