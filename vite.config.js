@@ -33,7 +33,7 @@ function emailDevServerPlugin() {
             const body = JSON.parse(bodyStr || '{}');
             const { to, subject, type, otp, resetLink, username, fullName, contactNumber } = body;
 
-            const smtpUser = process.env.SMTP_USER || 'muzam@admedtech.com';
+            const smtpUser = process.env.SMTP_USER || 'simplybuysell789@gmail.com';
             const smtpPass = (process.env.SMTP_PASS || 'uxph ahzr bfdn tcwe').replace(/\s+/g, '');
 
             const transporter = nodemailer.createTransport({

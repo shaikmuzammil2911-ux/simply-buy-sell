@@ -410,7 +410,7 @@ Please share the legal verification details and coordinate a site inspection.`;
       id: 'usr-admin',
       fullName: 'Simply Admin',
       contactNumber: '9848012345',
-      email: 'muzam@admedtech.com',
+      email: 'simplybuysell789@gmail.com',
       username: 'admin',
       password: 'password123',
       sector: 'Real Estate',
@@ -567,7 +567,7 @@ Please share the legal verification details and coordinate a site inspection.`;
       username: email ? email.split('@')[0] : 'user123'
     };
 
-    const targetEmail = email || user.email || 'muzam@admedtech.com';
+    const targetEmail = email || user.email || 'simplybuysell789@gmail.com';
 
     if (type === 'forgot_username') {
       try {

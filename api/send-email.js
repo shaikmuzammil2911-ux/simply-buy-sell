@@ -26,7 +26,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ success: false, error: 'Recipient email is required.' });
     }
 
-    const smtpUser = process.env.SMTP_USER || process.env.VITE_SMTP_USER || 'muzam@admedtech.com';
+    const smtpUser = process.env.SMTP_USER || process.env.VITE_SMTP_USER || 'simplybuysell789@gmail.com';
     const smtpPass = (process.env.SMTP_PASS || process.env.VITE_SMTP_PASS || 'uxph ahzr bfdn tcwe').replace(/\s+/g, '');
 
     const transporter = nodemailer.createTransport({
