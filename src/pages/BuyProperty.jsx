@@ -38,6 +38,14 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { amaravatiVillages, propertyCategories } from '../data/mockData';
+import {
+  PROPERTY_TYPES,
+  getStates,
+  getDistricts,
+  getConstituencies,
+  getLocalities,
+  getInferredLocation
+} from '../data/locationData';
 
 export default function BuyProperty() {
   const {
@@ -52,21 +60,72 @@ export default function BuyProperty() {
   } = useApp();
   const [searchParams] = useSearchParams();
 
-  // Primary State/District/Type dropdowns from image copy 8
+  // Cascading Location & Property Type Dropdowns (State -> District -> Constituency -> Urban/Rural -> Locality -> Property Type)
   const [selectedState, setSelectedState] = useState('Andhra Pradesh');
-  const [selectedDistrict, setSelectedDistrict] = useState('Amaravati / Guntur');
-  const [propertyTypeFilter, setPropertyTypeFilter] = useState('All');
+  const [selectedDistrict, setSelectedDistrict] = useState('Guntur');
+  const [selectedConstituency, setSelectedConstituency] = useState('All');
+  const [locationType, setLocationType] = useState('All'); // 'All' | 'Urban' | 'Rural'
+  const [selectedLocality, setSelectedLocality] = useState('All');
+  const [propertyTypeFilter, setPropertyTypeFilter] = useState('All'); // 'All' | 'Residential' | 'Commercial'
 
-  // Sub-category Navigation Tabs (as shown in image copy 8)
+  // Cascading option lists
+  const stateOptions = useMemo(() => getStates(), []);
+  const districtOptions = useMemo(() => getDistricts(selectedState), [selectedState]);
+  const constituencyOptions = useMemo(
+    () => getConstituencies(selectedState, selectedDistrict),
+    [selectedState, selectedDistrict]
+  );
+  const localityOptions = useMemo(() => {
+    if (selectedConstituency === 'All') {
+      // Aggregate localities across all constituencies in the selected district
+      const all = constituencyOptions.flatMap((c) =>
+        getLocalities(selectedState, selectedDistrict, c, locationType)
+      );
+      return Array.from(new Set(all));
+    }
+    return getLocalities(selectedState, selectedDistrict, selectedConstituency, locationType);
+  }, [selectedState, selectedDistrict, selectedConstituency, locationType, constituencyOptions]);
+
+  const handleStateChange = (newState) => {
+    setSelectedState(newState);
+    const dists = getDistricts(newState);
+    const nextDist = dists[0] || '';
+    setSelectedDistrict(nextDist);
+    setSelectedConstituency('All');
+    setLocationType('All');
+    setSelectedLocality('All');
+  };
+
+  const handleDistrictChange = (newDist) => {
+    setSelectedDistrict(newDist);
+    setSelectedConstituency('All');
+    setLocationType('All');
+    setSelectedLocality('All');
+  };
+
+  const handleConstituencyChange = (newConst) => {
+    setSelectedConstituency(newConst);
+    setSelectedLocality('All');
+  };
+
+  const handleLocationTypeChange = (newType) => {
+    setLocationType(newType);
+    setSelectedLocality('All');
+  };
+
+  // Sub-category Navigation Tabs
   const categoryTabs = [
     { id: 'all', label: 'All Properties' },
     { id: 'lps_plots', label: 'Amaravathi LPS Plots' },
     { id: '2nd_pooling', label: '2nd Pooling Lands' },
     { id: 'ravela_airport', label: 'Near Ravela Airport / Amaravathi Lands' },
     { id: 'apartments', label: 'Apartment Flats' },
+    { id: 'houses', label: 'Individual Houses' },
     { id: 'open_plots', label: 'Open Plots' },
+    { id: 'commercial', label: 'Commercial Properties' },
+    { id: 'agricultural', label: 'Agricultural Lands' },
   ];
-  const [activeTab, setActiveTab] = useState(searchParams.get('category') || 'lps_plots');
+  const [activeTab, setActiveTab] = useState(searchParams.get('category') || 'all');
 
   // Filter States
   const [searchTerm, setSearchTerm] = useState(searchParams.get('q') || '');
@@ -104,22 +163,47 @@ export default function BuyProperty() {
   // Filter Engine
   const filteredProperties = useMemo(() => {
     return properties.filter((p) => {
+      // Hierarchical Location Filtering (State -> District -> Constituency -> Urban/Rural -> Locality)
+      const loc = getInferredLocation(p);
+      if (selectedState && loc.state.toLowerCase() !== selectedState.toLowerCase()) return false;
+      if (selectedDistrict && loc.district.toLowerCase() !== selectedDistrict.toLowerCase()) return false;
+      if (selectedConstituency !== 'All' && loc.constituency.toLowerCase() !== selectedConstituency.toLowerCase()) {
+        return false;
+      }
+      if (locationType !== 'All' && loc.locationType.toLowerCase() !== locationType.toLowerCase()) {
+        return false;
+      }
+      if (selectedLocality !== 'All') {
+        const locName = (loc.locality || p.village || '').toLowerCase();
+        const target = selectedLocality.toLowerCase();
+        if (locName !== target && !locName.includes(target)) return false;
+      }
+
       // Category Tab filter
       if (activeTab === 'lps_plots') {
         const isLps = p.propertyCategory === 'lps_plots' || (!p.propertyCategory && (p.category?.includes('Plot') || p.type === 'Plots'));
         if (!isLps) return false;
       } else if (activeTab === '2nd_pooling') {
-        const is2nd = (p.tags && p.tags.includes('2nd Pooling')) || (p.title && p.title.includes('2nd Pooling')) || p.locality?.includes('Phase 2');
+        const is2nd = (p.tags && p.tags.includes('2nd Pooling')) || (p.title && p.title.includes('2nd Pooling')) || p.locality?.includes('Phase 2') || p.propertyCategory === '2nd_pooling';
         if (!is2nd && p.propertyCategory !== 'lps_plots') return false;
       } else if (activeTab === 'ravela_airport') {
-        const isAirport = (p.tags && p.tags.includes('Airport')) || (p.village && ['Ravela', 'Tadikonda', 'Medikonduru'].includes(p.village));
+        const isAirport = (p.tags && p.tags.includes('Airport')) || (p.village && ['Ravela', 'Tadikonda', 'Medikonduru'].includes(p.village)) || p.propertyCategory === 'ravela_airport';
         if (!isAirport && p.propertyCategory !== 'open_plots') return false;
       } else if (activeTab === 'apartments') {
         const isApt = p.propertyCategory === 'apartments' || p.type === 'Flats';
         if (!isApt) return false;
+      } else if (activeTab === 'houses') {
+        const isHouse = p.propertyCategory === 'houses' || p.type === 'Houses' || p.category?.toLowerCase().includes('house');
+        if (!isHouse) return false;
       } else if (activeTab === 'open_plots') {
         const isOpen = p.propertyCategory === 'open_plots' || p.type === 'Open Plots';
         if (!isOpen) return false;
+      } else if (activeTab === 'commercial') {
+        const isComm = p.propertyCategory === 'commercial' || p.category?.toLowerCase().includes('commercial');
+        if (!isComm) return false;
+      } else if (activeTab === 'agricultural') {
+        const isAgri = p.propertyCategory === 'agricultural' || p.category?.toLowerCase().includes('agricultural');
+        if (!isAgri) return false;
       }
 
       // Dropdown property type filter
@@ -179,6 +263,11 @@ export default function BuyProperty() {
     });
   }, [
     properties,
+    selectedState,
+    selectedDistrict,
+    selectedConstituency,
+    locationType,
+    selectedLocality,
     activeTab,
     propertyTypeFilter,
     plotType,
@@ -213,6 +302,10 @@ export default function BuyProperty() {
   // Reset filters
   const resetFilters = () => {
     setSearchTerm('');
+    setSelectedConstituency('All');
+    setLocationType('All');
+    setSelectedLocality('All');
+    setPropertyTypeFilter('All');
     setSelectedVillage('All');
     setPlotType('All');
     setSelectedFacing('All');
@@ -322,44 +415,92 @@ export default function BuyProperty() {
           </div>
         </div>
 
-        {/* State / District / Property Type Dropdowns Row */}
-        <div className="max-w-7xl mx-auto mt-6 pt-5 border-t border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {/* State */}
+        {/* Cascading Location & Property Type Dropdowns Row: State -> District -> Constituency -> Urban/Rural -> Locality -> Property Type */}
+        <div className="max-w-7xl mx-auto mt-6 pt-5 border-t border-white/15 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          {/* 1. State */}
           <div className="relative">
             <label className="block text-[11px] font-bold text-blue-200 uppercase mb-1">State</label>
             <select
               value={selectedState}
-              onChange={(e) => setSelectedState(e.target.value)}
-              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-sm rounded-xl px-4 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
+              onChange={(e) => handleStateChange(e.target.value)}
+              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-xs sm:text-sm rounded-xl px-3 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
             >
-              <option value="Andhra Pradesh" className="text-slate-800">Andhra Pradesh</option>
+              {stateOptions.map((st) => (
+                <option key={st} value={st} className="text-slate-800">{st}</option>
+              ))}
             </select>
           </div>
 
-          {/* District */}
+          {/* 2. District */}
           <div className="relative">
-            <label className="block text-[11px] font-bold text-blue-200 uppercase mb-1">District / Region</label>
+            <label className="block text-[11px] font-bold text-blue-200 uppercase mb-1">District</label>
             <select
               value={selectedDistrict}
-              onChange={(e) => setSelectedDistrict(e.target.value)}
-              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-sm rounded-xl px-4 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
+              onChange={(e) => handleDistrictChange(e.target.value)}
+              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-xs sm:text-sm rounded-xl px-3 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
             >
-              <option value="Amaravati / Guntur" className="text-slate-800">Amaravati / Guntur</option>
-              <option value="NTR District / Vijayawada" className="text-slate-800">NTR District / Vijayawada</option>
+              {districtOptions.map((dist) => (
+                <option key={dist} value={dist} className="text-slate-800">{dist}</option>
+              ))}
             </select>
           </div>
 
-          {/* Property Type Dropdown */}
+          {/* 3. Constituency (e.g. Guntur West, Guntur East, Ponnur, Tadikonda, Mangalagiri) */}
+          <div className="relative">
+            <label className="block text-[11px] font-bold text-blue-200 uppercase mb-1">Constituency</label>
+            <select
+              value={selectedConstituency}
+              onChange={(e) => handleConstituencyChange(e.target.value)}
+              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-xs sm:text-sm rounded-xl px-3 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
+            >
+              <option value="All" className="text-slate-800">All Constituencies</option>
+              {constituencyOptions.map((c) => (
+                <option key={c} value={c} className="text-slate-800">{c}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* 4. Location (Urban / Rural) */}
+          <div className="relative">
+            <label className="block text-[11px] font-bold text-blue-200 uppercase mb-1">Location (Urban / Rural)</label>
+            <select
+              value={locationType}
+              onChange={(e) => handleLocationTypeChange(e.target.value)}
+              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-xs sm:text-sm rounded-xl px-3 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
+            >
+              <option value="All" className="text-slate-800">All (Urban & Rural)</option>
+              <option value="Urban" className="text-slate-800">Urban (Towns / City)</option>
+              <option value="Rural" className="text-slate-800">Rural (Villages / Mandals)</option>
+            </select>
+          </div>
+
+          {/* 5. Town / Locality / Village (e.g. 1 Town, 2 Town, Ponnur Town, Thullur) */}
+          <div className="relative">
+            <label className="block text-[11px] font-bold text-blue-200 uppercase mb-1">Town / Locality / Village</label>
+            <select
+              value={selectedLocality}
+              onChange={(e) => setSelectedLocality(e.target.value)}
+              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-xs sm:text-sm rounded-xl px-3 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
+            >
+              <option value="All" className="text-slate-800">All Localities</option>
+              {localityOptions.map((loc) => (
+                <option key={loc} value={loc} className="text-slate-800">{loc}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* 6. Property Type Dropdown */}
           <div className="relative">
             <label className="block text-[11px] font-bold text-blue-200 uppercase mb-1">Property Type</label>
             <select
-              value={propertyTypeFilter}
-              onChange={(e) => setPropertyTypeFilter(e.target.value)}
-              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-sm rounded-xl px-4 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
+              value={activeTab}
+              onChange={(e) => setActiveTab(e.target.value)}
+              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-xs sm:text-sm rounded-xl px-3 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
             >
-              <option value="All" className="text-slate-800">All Categories</option>
-              <option value="Residential" className="text-slate-800">Residential Plot</option>
-              <option value="Commercial" className="text-slate-800">Commercial Plot</option>
+              <option value="all" className="text-slate-800">All Property Types</option>
+              {PROPERTY_TYPES.map((pt) => (
+                <option key={pt.id} value={pt.id} className="text-slate-800">{pt.label}</option>
+              ))}
             </select>
           </div>
         </div>
@@ -984,17 +1125,46 @@ export default function BuyProperty() {
               </button>
             </div>
 
-            {/* Village Selector */}
+            {/* Constituency */}
             <div>
-              <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">Village</label>
+              <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">Constituency</label>
               <select
-                value={selectedVillage}
-                onChange={(e) => setSelectedVillage(e.target.value)}
+                value={selectedConstituency}
+                onChange={(e) => handleConstituencyChange(e.target.value)}
                 className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-2.5"
               >
-                <option value="All">All Amaravati Villages</option>
-                {amaravatiVillages.map((v) => (
-                  <option key={v.slug} value={v.name}>{v.name}</option>
+                <option value="All">All Constituencies</option>
+                {constituencyOptions.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Urban / Rural */}
+            <div>
+              <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">Location (Urban / Rural)</label>
+              <select
+                value={locationType}
+                onChange={(e) => handleLocationTypeChange(e.target.value)}
+                className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-2.5"
+              >
+                <option value="All">All (Urban & Rural)</option>
+                <option value="Urban">Urban (Towns / City)</option>
+                <option value="Rural">Rural (Villages / Mandals)</option>
+              </select>
+            </div>
+
+            {/* Town / Locality / Village */}
+            <div>
+              <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">Town / Locality / Village</label>
+              <select
+                value={selectedLocality}
+                onChange={(e) => setSelectedLocality(e.target.value)}
+                className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-2.5"
+              >
+                <option value="All">All Localities</option>
+                {localityOptions.map((loc) => (
+                  <option key={loc} value={loc}>{loc}</option>
                 ))}
               </select>
             </div>

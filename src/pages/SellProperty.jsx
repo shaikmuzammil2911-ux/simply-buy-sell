@@ -25,42 +25,62 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { amaravatiVillages } from '../data/mockData';
+import {
+  PROPERTY_TYPES,
+  getStates,
+  getDistricts,
+  getConstituencies,
+  getLocalities
+} from '../data/locationData';
 
 export default function SellProperty() {
   const { addProperty, showToast } = useApp();
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
 
-  // Category switcher tabs (as shown in image copy 9)
+  // Category switcher tabs
   const categoryTabs = [
     { id: 'lps_plots', label: 'Amaravathi LPS Plots' },
     { id: '2nd_pooling', label: '2nd Pooling Lands' },
     { id: 'ravela_airport', label: 'Near Ravela Airport / Amaravathi Lands' },
     { id: 'apartments', label: 'Apartment Flats' },
+    { id: 'houses', label: 'Individual Houses' },
     { id: 'open_plots', label: 'Open Plots' },
+    { id: 'commercial', label: 'Commercial Properties' },
+    { id: 'agricultural', label: 'Agricultural Lands' },
   ];
   const [activeTab, setActiveTab] = useState('lps_plots');
 
-  // Form State (exact fields from image copy 9)
+  // Form State (Cascading Location + Category Specific Details)
   const [formData, setFormData] = useState({
     name: '',
     contactNumber: '',
+    state: 'Andhra Pradesh',
+    district: 'Guntur',
+    constituency: 'Tadikonda (Amaravati)',
+    locationType: 'Rural', // 'Urban' | 'Rural'
+    locality: 'Thullur',
     plotCode: '',
     plotType: 'Residential', // Residential | Commercial
     village: 'Thullur',
-    
+
+    // Apartment / House optional fields
+    bedrooms: '2 BHK',
+    bathrooms: '2',
+    floorNumber: '',
+
     // Road 1
     road1Facing: 'East',
     road1Width: '18 Meters',
-    
+
     // Road 2 (Optional)
     road2Facing: '',
     road2Width: '',
-    
+
     // Road 3 (Optional)
     road3Facing: '',
     road3Width: '',
-    
+
     // Measurements & Price
     totalAreaSqYds: '',
     pricePerSqYd: '',
@@ -70,6 +90,78 @@ export default function SellProperty() {
     additionalDetails: '',
     uploadedImages: []
   });
+
+  // Cascading Location Options for Sell Form
+  const stateOptions = getStates();
+  const districtOptions = getDistricts(formData.state);
+  const constituencyOptions = getConstituencies(formData.state, formData.district);
+  const localityOptions = getLocalities(
+    formData.state,
+    formData.district,
+    formData.constituency,
+    formData.locationType
+  );
+
+  const handleStateSelect = (newState) => {
+    const dists = getDistricts(newState);
+    const nextDist = dists[0] || '';
+    const consts = getConstituencies(newState, nextDist);
+    const nextConst = consts[0] || '';
+    const locs = getLocalities(newState, nextDist, nextConst, formData.locationType);
+    const nextLoc = locs[0] || '';
+    setFormData((prev) => ({
+      ...prev,
+      state: newState,
+      district: nextDist,
+      constituency: nextConst,
+      locality: nextLoc,
+      village: nextLoc,
+    }));
+  };
+
+  const handleDistrictSelect = (newDist) => {
+    const consts = getConstituencies(formData.state, newDist);
+    const nextConst = consts[0] || '';
+    const locs = getLocalities(formData.state, newDist, nextConst, formData.locationType);
+    const nextLoc = locs[0] || '';
+    setFormData((prev) => ({
+      ...prev,
+      district: newDist,
+      constituency: nextConst,
+      locality: nextLoc,
+      village: nextLoc,
+    }));
+  };
+
+  const handleConstituencySelect = (newConst) => {
+    const locs = getLocalities(formData.state, formData.district, newConst, formData.locationType);
+    const nextLoc = locs[0] || '';
+    setFormData((prev) => ({
+      ...prev,
+      constituency: newConst,
+      locality: nextLoc,
+      village: nextLoc,
+    }));
+  };
+
+  const handleLocationTypeSelect = (newType) => {
+    const locs = getLocalities(formData.state, formData.district, formData.constituency, newType);
+    const nextLoc = locs[0] || '';
+    setFormData((prev) => ({
+      ...prev,
+      locationType: newType,
+      locality: nextLoc,
+      village: nextLoc,
+    }));
+  };
+
+  const handleLocalitySelect = (newLoc) => {
+    setFormData((prev) => ({
+      ...prev,
+      locality: newLoc,
+      village: newLoc,
+    }));
+  };
 
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [submittedPropertyId, setSubmittedPropertyId] = useState(null);
@@ -130,30 +222,71 @@ export default function SellProperty() {
     const totalPrice = area * rate;
     const newId = `SBS-PLOT-${Date.now().toString().slice(-6)}`;
 
-    // Create property object matching AppContext schema
+    const priceDisplay =
+      totalPrice >= 10000000
+        ? `₹${(totalPrice / 10000000).toFixed(2)} Cr`
+        : `₹${(totalPrice / 100000).toFixed(2)} L`;
+
+    const selectedLocalityName = formData.locality || formData.village || 'Thullur';
+    const isAptOrHouse = activeTab === 'apartments' || activeTab === 'houses';
+    const categoryLabel =
+      activeTab === 'apartments'
+        ? 'Apartment Flat'
+        : activeTab === 'houses'
+        ? 'Individual House'
+        : activeTab === 'open_plots'
+        ? 'Open Plot'
+        : activeTab === 'commercial'
+        ? 'Commercial Property'
+        : activeTab === 'agricultural'
+        ? 'Agricultural Land'
+        : `${formData.plotType} Plot`;
+
+    // Create property object matching AppContext & BuyProperty schema so it appears automatically in Buy
     const newProperty = {
       id: newId,
       plotCode: formData.plotCode,
       apcrdaPlotCode: formData.plotCode,
-      title: `${area} sq.yd ${formData.plotType} Plot | ${formData.village}`,
-      category: `${formData.plotType} Plot`,
-      propertyCategory: activeTab === 'apartments' ? 'apartments' : activeTab === 'open_plots' ? 'open_plots' : 'lps_plots',
-      type: 'Plots',
-      village: formData.village,
-      locality: `${formData.village} LPS Layout, Amaravati`,
+      title: isAptOrHouse
+        ? `${formData.bedrooms} ${categoryLabel} (${area} sq.yd) | ${selectedLocalityName}`
+        : `${area} sq.yd ${formData.plotType} ${categoryLabel} | ${selectedLocalityName}`,
+      category: categoryLabel,
+      propertyCategory: activeTab,
+      type:
+        activeTab === 'apartments'
+          ? 'Flats'
+          : activeTab === 'houses'
+          ? 'Houses'
+          : activeTab === 'open_plots'
+          ? 'Open Plots'
+          : 'Plots',
+      state: formData.state,
+      district: formData.district,
+      constituency: formData.constituency,
+      locationType: formData.locationType,
+      localityName: selectedLocalityName,
+      village: selectedLocalityName,
+      locality: `${selectedLocalityName}, ${formData.constituency}, ${formData.district}`,
       plotSizeSqYd: area,
       extentSqYds: area,
+      area: `${area} sq.yd`,
       price: totalPrice,
+      priceDisplay,
       pricePerSqYd: rate,
       facing: formData.road1Facing,
       roadWidth: formData.road1Width,
       cornerPlot: Boolean(formData.road2Facing),
+      bedrooms: isAptOrHouse ? formData.bedrooms : undefined,
+      bathrooms: isAptOrHouse ? formData.bathrooms : undefined,
+      floorNumber: activeTab === 'apartments' ? formData.floorNumber : undefined,
       saleType: formData.saleType,
       agreementTime: formData.agreementTime,
       postedBy: formData.postedBy,
       ownerName: formData.name,
       ownerPhone: formData.contactNumber,
-      description: formData.additionalDetails || `Verified APCRDA LPS plot in ${formData.village}. Clear title and immediate agreement available.`,
+      description:
+        formData.additionalDetails ||
+        `Verified ${categoryLabel} in ${selectedLocalityName} (${formData.constituency}, ${formData.locationType}), ${formData.district}. Clear title and immediate agreement available.`,
       verified: true,
       status: 'Available',
       images: formData.uploadedImages.length > 0 ? formData.uploadedImages : [
@@ -164,14 +297,14 @@ export default function SellProperty() {
       lng: 80.4721
     };
 
-    // Save to AppContext
+    // Save to AppContext (automatically persists and shows in Buy page)
     if (addProperty) {
       addProperty(newProperty);
     }
 
     setSubmittedPropertyId(newId);
     setIsSubmitted(true);
-    showToast('Listing Live!', `Plot ${formData.plotCode} has been published to the Buy section.`, 'success');
+    showToast('Listing Live!', `Property ${formData.plotCode} has been published to the Buy section.`, 'success');
   };
 
   return (
@@ -274,9 +407,17 @@ export default function SellProperty() {
                   setFormData({
                     name: '',
                     contactNumber: '',
+                    state: 'Andhra Pradesh',
+                    district: 'Guntur',
+                    constituency: 'Tadikonda (Amaravati)',
+                    locationType: 'Rural',
+                    locality: 'Thullur',
                     plotCode: '',
                     plotType: 'Residential',
                     village: 'Thullur',
+                    bedrooms: '2 BHK',
+                    bathrooms: '2',
+                    floorNumber: '',
                     road1Facing: 'East',
                     road1Width: '18 Meters',
                     road2Facing: '',
@@ -317,6 +458,155 @@ export default function SellProperty() {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-6">
+                {/* CASCADING LOCATION & PROPERTY TYPE SECTION (Synced with Buy Page) */}
+                <div className="bg-blue-50/60 border border-blue-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-xs font-black text-blue-900 uppercase tracking-wider">
+                      <MapPin className="w-4 h-4 text-blue-600" />
+                      <span>Property Location & Category Details</span>
+                    </div>
+                    <span className="text-[11px] font-bold text-blue-700 bg-white px-2.5 py-0.5 rounded-full border border-blue-200">
+                      Auto-Synced to Buy
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+                    {/* State */}
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">State *</label>
+                      <select
+                        value={formData.state}
+                        onChange={(e) => handleStateSelect(e.target.value)}
+                        className="w-full text-xs font-semibold px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      >
+                        {stateOptions.map((st) => (
+                          <option key={st} value={st}>{st}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* District */}
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">District *</label>
+                      <select
+                        value={formData.district}
+                        onChange={(e) => handleDistrictSelect(e.target.value)}
+                        className="w-full text-xs font-semibold px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      >
+                        {districtOptions.map((d) => (
+                          <option key={d} value={d}>{d}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Constituency */}
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Constituency *</label>
+                      <select
+                        value={formData.constituency}
+                        onChange={(e) => handleConstituencySelect(e.target.value)}
+                        className="w-full text-xs font-semibold px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      >
+                        {constituencyOptions.map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Location Type: Urban / Rural */}
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Location (Urban / Rural) *</label>
+                      <select
+                        value={formData.locationType}
+                        onChange={(e) => handleLocationTypeSelect(e.target.value)}
+                        className="w-full text-xs font-semibold px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      >
+                        <option value="Urban">Urban (Towns / City)</option>
+                        <option value="Rural">Rural (Villages / Mandals)</option>
+                      </select>
+                    </div>
+
+                    {/* Locality / Town / Village */}
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Town / Locality / Village *</label>
+                      <select
+                        value={formData.locality}
+                        onChange={(e) => handleLocalitySelect(e.target.value)}
+                        className="w-full text-xs font-semibold px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      >
+                        {localityOptions.length > 0 ? (
+                          localityOptions.map((loc) => (
+                            <option key={loc} value={loc}>{loc}</option>
+                          ))
+                        ) : (
+                          <option value={formData.constituency}>{formData.constituency}</option>
+                        )}
+                      </select>
+                    </div>
+
+                    {/* Property Type */}
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Property Type *</label>
+                      <select
+                        value={activeTab}
+                        onChange={(e) => setActiveTab(e.target.value)}
+                        className="w-full text-xs font-semibold px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      >
+                        {PROPERTY_TYPES.map((pt) => (
+                          <option key={pt.id} value={pt.id}>{pt.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Dynamic Fields for Apartment Flats / Individual Houses */}
+                  {(activeTab === 'apartments' || activeTab === 'houses') && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-3 border-t border-blue-200/70">
+                      <div>
+                        <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Bedrooms (BHK)</label>
+                        <select
+                          name="bedrooms"
+                          value={formData.bedrooms}
+                          onChange={handleChange}
+                          className="w-full text-xs font-semibold px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                        >
+                          <option value="1 BHK">1 BHK</option>
+                          <option value="2 BHK">2 BHK</option>
+                          <option value="3 BHK">3 BHK</option>
+                          <option value="4 BHK">4+ BHK</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Bathrooms</label>
+                        <select
+                          name="bathrooms"
+                          value={formData.bathrooms}
+                          onChange={handleChange}
+                          className="w-full text-xs font-semibold px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                        >
+                          <option value="1">1 Bathroom</option>
+                          <option value="2">2 Bathrooms</option>
+                          <option value="3">3 Bathrooms</option>
+                          <option value="4+">4+ Bathrooms</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">
+                          {activeTab === 'apartments' ? 'Floor Number' : 'Total Floors'}
+                        </label>
+                        <input
+                          type="text"
+                          name="floorNumber"
+                          placeholder={activeTab === 'apartments' ? 'e.g. 3rd Floor' : 'e.g. G+1 Duplex'}
+                          value={formData.floorNumber}
+                          onChange={handleChange}
+                          className="w-full text-xs font-medium px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 {/* 2-Column Inputs Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* LEFT COLUMN FIELDS */}
@@ -372,7 +662,7 @@ export default function SellProperty() {
                     {/* Plot Type */}
                     <div>
                       <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
-                        Plot Type *
+                        Classification *
                       </label>
                       <select
                         name="plotType"
@@ -380,25 +670,8 @@ export default function SellProperty() {
                         onChange={handleChange}
                         className="w-full text-xs font-semibold px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
                       >
-                        <option value="Residential">Residential Plot</option>
-                        <option value="Commercial">Commercial Plot</option>
-                      </select>
-                    </div>
-
-                    {/* Village */}
-                    <div>
-                      <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
-                        Amaravati Village *
-                      </label>
-                      <select
-                        name="village"
-                        value={formData.village}
-                        onChange={handleChange}
-                        className="w-full text-xs font-semibold px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                      >
-                        {amaravatiVillages.map((v) => (
-                          <option key={v.slug} value={v.name}>{v.name} ({v.zone || 'Amaravati'})</option>
-                        ))}
+                        <option value="Residential">Residential</option>
+                        <option value="Commercial">Commercial</option>
                       </select>
                     </div>
 
