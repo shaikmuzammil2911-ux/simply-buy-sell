@@ -144,28 +144,6 @@ export const LOCATION_HIERARCHY = {
       },
     },
   },
-  Telangana: {
-    Hyderabad: {
-      Khairatabad: {
-        Urban: ['Banjara Hills', 'Jubilee Hills', 'Somajiguda', 'Panjagutta'],
-        Rural: [],
-      },
-      Serilingampally: {
-        Urban: ['Madhapur', 'Gachibowli', 'Kondapur', 'Miyapur', 'Chandanagar'],
-        Rural: ['Tellapur', 'Kollur'],
-      },
-    },
-    Rangareddy: {
-      Rajendranagar: {
-        Urban: ['Attapur', 'Narsingi', 'Kokapet', 'Manikonda'],
-        Rural: ['Shamshabad', 'Moinabad', 'Shankarpally'],
-      },
-      Maheshwaram: {
-        Urban: ['Tukkuguda', 'Adibatla', 'Badangpet'],
-        Rural: ['Maheshwaram', 'Kandukur'],
-      },
-    },
-  },
 };
 
 export const PROPERTY_TYPES = [
