@@ -139,7 +139,33 @@ export default function BuyProperty() {
   const [minAreaSqYd, setMinAreaSqYd] = useState('');
   const [maxAreaSqYd, setMaxAreaSqYd] = useState('');
   const [cornerOnly, setCornerOnly] = useState(false);
+  // Category-specific filter states (Apartments / Houses / Budget)
+  const [selectedBedrooms, setSelectedBedrooms] = useState('All');
+  const [selectedBathrooms, setSelectedBathrooms] = useState('All');
+  const [selectedFurnishing, setSelectedFurnishing] = useState('All');
+  const [selectedHouseType, setSelectedHouseType] = useState('All');
+  const [minTotalPrice, setMinTotalPrice] = useState('');
+  const [maxTotalPrice, setMaxTotalPrice] = useState('');
   const [sortBy, setSortBy] = useState('newest');
+
+  const handlePropertyTypeSelect = (newType) => {
+    setActiveTab(newType);
+    setSelectedVillage('All');
+    setPlotType('All');
+    setSelectedFacing('All');
+    setSelectedRoadWidth('All');
+    setCornerOnly(false);
+    setSelectedBedrooms('All');
+    setSelectedBathrooms('All');
+    setSelectedFurnishing('All');
+    setSelectedHouseType('All');
+    setMinPricePerSqYd('');
+    setMaxPricePerSqYd('');
+    setMinTotalPrice('');
+    setMaxTotalPrice('');
+    setMinAreaSqYd('');
+    setMaxAreaSqYd('');
+  };
 
   // Selected plot for Right Sticky Details Panel (default to first matching plot)
   const [selectedPlotId, setSelectedPlotId] = useState(null);
@@ -236,6 +262,29 @@ export default function BuyProperty() {
         return false;
       }
 
+      // Apartment / House specific filters
+      if (selectedBedrooms !== 'All') {
+        const beds = String(p.bedrooms || '').toLowerCase();
+        if (!beds.includes(selectedBedrooms.toLowerCase().replace(' bhk', ''))) return false;
+      }
+      if (selectedBathrooms !== 'All') {
+        const baths = String(p.bathrooms || '');
+        if (!baths.includes(selectedBathrooms.replace('+', ''))) return false;
+      }
+      if (selectedFurnishing !== 'All') {
+        const furn = (p.furnishing || '').toLowerCase();
+        if (!furn.includes(selectedFurnishing.toLowerCase())) return false;
+      }
+      if (selectedHouseType !== 'All') {
+        const ht = (p.houseType || p.title || '').toLowerCase();
+        if (!ht.includes(selectedHouseType.toLowerCase())) return false;
+      }
+
+      // Total Budget filter (in Lakhs)
+      const pPriceLakhs = (p.price || 0) / 100000;
+      if (minTotalPrice && pPriceLakhs < Number(minTotalPrice)) return false;
+      if (maxTotalPrice && pPriceLakhs > Number(maxTotalPrice)) return false;
+
       // Price per sq.yd filter
       const pPricePerSqYd = p.pricePerSqYd || (p.plotSizeSqYd ? Math.round(p.price / p.plotSizeSqYd) : 0);
       if (minPricePerSqYd && pPricePerSqYd < Number(minPricePerSqYd)) return false;
@@ -295,6 +344,12 @@ export default function BuyProperty() {
     selectedFacing,
     selectedRoadWidth,
     cornerOnly,
+    selectedBedrooms,
+    selectedBathrooms,
+    selectedFurnishing,
+    selectedHouseType,
+    minTotalPrice,
+    maxTotalPrice,
     minPricePerSqYd,
     maxPricePerSqYd,
     minAreaSqYd,
@@ -332,9 +387,15 @@ export default function BuyProperty() {
     setSelectedRoadWidth('All');
     setMinPricePerSqYd('');
     setMaxPricePerSqYd('');
+    setMinTotalPrice('');
+    setMaxTotalPrice('');
     setMinAreaSqYd('');
     setMaxAreaSqYd('');
     setCornerOnly(false);
+    setSelectedBedrooms('All');
+    setSelectedBathrooms('All');
+    setSelectedFurnishing('All');
+    setSelectedHouseType('All');
   };
 
   // Handle OTP Actions
@@ -525,34 +586,13 @@ export default function BuyProperty() {
               label="Property Type"
               variant="dark"
               value={activeTab}
-              onChange={setActiveTab}
+              onChange={handlePropertyTypeSelect}
               options={[
                 { value: 'all', label: 'All Property Types' },
                 ...PROPERTY_TYPES.map((pt) => ({ value: pt.id, label: pt.label })),
               ]}
               searchPlaceholder="Search property type..."
             />
-          </div>
-        </div>
-      </div>
-
-      {/* 2. SUB-CATEGORY TABS BAR (From image copy 8) */}
-      <div className="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2 overflow-x-auto py-3 no-scrollbar">
-            {categoryTabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 ${
-                  activeTab === tab.id
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30 ring-2 ring-blue-300'
-                    : 'bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 border border-slate-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
           </div>
         </div>
       </div>
@@ -580,7 +620,9 @@ export default function BuyProperty() {
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
                 <div className="flex items-center gap-2 font-black text-navy-950 text-sm">
                   <SlidersHorizontal className="w-4 h-4 text-blue-600" />
-                  <span>Filters</span>
+                  <span>
+                    {PROPERTY_TYPES.find((pt) => pt.id === activeTab)?.label || 'Property'} Filters
+                  </span>
                 </div>
                 <button
                   onClick={resetFilters}
@@ -591,110 +633,220 @@ export default function BuyProperty() {
                 </button>
               </div>
 
-              {/* Property Type Radio Pills */}
-              <div className="mb-4">
-                <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Property Type</label>
-                <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
-                  {['All', 'Residential', 'Commercial'].map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => setPlotType(type)}
-                      className={`py-1.5 text-xs font-bold rounded-lg transition-all ${
-                        plotType === type ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                      }`}
+              {/* Classification (Plots / All / Open Plots) */}
+              {(activeTab === 'all' || activeTab === 'lps_plots' || activeTab === 'open_plots' || activeTab === '2nd_pooling' || activeTab === 'ravela_airport') && (
+                <div className="mb-4">
+                  <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Classification</label>
+                  <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+                    {['All', 'Residential', 'Commercial'].map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => setPlotType(type)}
+                        className={`py-1.5 text-xs font-bold rounded-lg transition-all ${
+                          plotType === type ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {type}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Amaravati Village (Only for Amaravati LPS / Pooling) */}
+              {(activeTab === 'lps_plots' || activeTab === '2nd_pooling') && (
+                <div className="mb-4">
+                  <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Amaravati Village</label>
+                  <select
+                    value={selectedVillage}
+                    onChange={(e) => setSelectedVillage(e.target.value)}
+                    className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="All">All Amaravati Villages (29)</option>
+                    {amaravatiVillages.map((v) => (
+                      <option key={v.slug} value={v.name}>{v.name} ({v.zone || 'Amaravati'})</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Apartment & House Specific Filters */}
+              {(activeTab === 'apartments' || activeTab === 'houses') && (
+                <>
+                  {activeTab === 'houses' && (
+                    <div className="mb-4">
+                      <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">House Type</label>
+                      <select
+                        value={selectedHouseType}
+                        onChange={(e) => setSelectedHouseType(e.target.value)}
+                        className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="All">All House Types</option>
+                        <option value="Independent">Independent House</option>
+                        <option value="Duplex">Duplex House</option>
+                        <option value="Villa">Villa</option>
+                      </select>
+                    </div>
+                  )}
+
+                  <div className="mb-4">
+                    <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Bedrooms (BHK)</label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {['All', '1 BHK', '2 BHK', '3 BHK', '4+ BHK'].map((b) => (
+                        <button
+                          key={b}
+                          type="button"
+                          onClick={() => setSelectedBedrooms(b)}
+                          className={`py-1.5 px-2 text-xs font-bold rounded-lg border transition-all ${
+                            selectedBedrooms === b
+                              ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50'
+                          }`}
+                        >
+                          {b}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mb-4">
+                    <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Bathrooms</label>
+                    <select
+                      value={selectedBathrooms}
+                      onChange={(e) => setSelectedBathrooms(e.target.value)}
+                      className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
-                      {type}
-                    </button>
-                  ))}
+                      <option value="All">Any Bathrooms</option>
+                      <option value="1">1 Bathroom</option>
+                      <option value="2">2 Bathrooms</option>
+                      <option value="3">3 Bathrooms</option>
+                      <option value="4+">4+ Bathrooms</option>
+                    </select>
+                  </div>
+
+                  {activeTab === 'apartments' && (
+                    <div className="mb-4">
+                      <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Furnishing Status</label>
+                      <select
+                        value={selectedFurnishing}
+                        onChange={(e) => setSelectedFurnishing(e.target.value)}
+                        className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="All">Any Furnishing</option>
+                        <option value="Furnished">Fully Furnished</option>
+                        <option value="Semi-Furnished">Semi-Furnished</option>
+                        <option value="Unfurnished">Unfurnished</option>
+                      </select>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* Facing Direction (All except Agricultural) */}
+              {activeTab !== 'agricultural' && (
+                <div className="mb-4">
+                  <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Facing</label>
+                  <select
+                    value={selectedFacing}
+                    onChange={(e) => setSelectedFacing(e.target.value)}
+                    className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="All">Any Facing</option>
+                    <option value="East">East Facing</option>
+                    <option value="North">North Facing</option>
+                    <option value="West">West Facing</option>
+                    <option value="South">South Facing</option>
+                    <option value="North-East">North-East Corner</option>
+                    <option value="South-East">South-East Corner</option>
+                  </select>
                 </div>
-              </div>
+              )}
 
-              {/* Village / Zone Selector */}
-              <div className="mb-4">
-                <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Amaravati Village</label>
-                <select
-                  value={selectedVillage}
-                  onChange={(e) => setSelectedVillage(e.target.value)}
-                  className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="All">All Amaravati Villages (29)</option>
-                  {amaravatiVillages.map((v) => (
-                    <option key={v.slug} value={v.name}>{v.name} ({v.zone || 'Amaravati'})</option>
-                  ))}
-                </select>
-              </div>
+              {/* Road Width (Plots & Commercial only - NOT Apartments) */}
+              {activeTab !== 'apartments' && (
+                <div className="mb-4">
+                  <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">
+                    {activeTab === 'agricultural' ? 'Road Access Width' : 'Road Width (Meters)'}
+                  </label>
+                  <select
+                    value={selectedRoadWidth}
+                    onChange={(e) => setSelectedRoadWidth(e.target.value)}
+                    className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="All">Any Road Width</option>
+                    <option value="12">12 Meters</option>
+                    <option value="18">18 Meters</option>
+                    <option value="24">24 Meters</option>
+                    <option value="30">30 Meters</option>
+                    <option value="60">60+ Meters (Arterial)</option>
+                  </select>
+                </div>
+              )}
 
-              {/* Facing Direction */}
-              <div className="mb-4">
-                <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Facing</label>
-                <select
-                  value={selectedFacing}
-                  onChange={(e) => setSelectedFacing(e.target.value)}
-                  className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="All">Any Facing</option>
-                  <option value="East">East Facing</option>
-                  <option value="North">North Facing</option>
-                  <option value="West">West Facing</option>
-                  <option value="South">South Facing</option>
-                  <option value="North-East">North-East Corner</option>
-                  <option value="South-East">South-East Corner</option>
-                </select>
-              </div>
+              {/* Price Filter: Price / Sq.Yd for Plots, Total Budget (Lakhs) for Apartments/Houses/Commercial/Agricultural */}
+              {(activeTab === 'apartments' || activeTab === 'houses' || activeTab === 'commercial' || activeTab === 'agricultural') ? (
+                <div className="mb-4">
+                  <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Total Budget (₹ Lakhs)</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      placeholder="Min Lakhs"
+                      value={minTotalPrice}
+                      onChange={(e) => setMinTotalPrice(e.target.value)}
+                      className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    />
+                    <input
+                      type="number"
+                      placeholder="Max Lakhs"
+                      value={maxTotalPrice}
+                      onChange={(e) => setMaxTotalPrice(e.target.value)}
+                      className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="mb-4">
+                  <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Price / Sq.Yd (₹)</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      placeholder="Min ₹"
+                      value={minPricePerSqYd}
+                      onChange={(e) => setMinPricePerSqYd(e.target.value)}
+                      className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    />
+                    <input
+                      type="number"
+                      placeholder="Max ₹"
+                      value={maxPricePerSqYd}
+                      onChange={(e) => setMaxPricePerSqYd(e.target.value)}
+                      className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
 
-              {/* Road Width */}
+              {/* Area / Extent Min/Max */}
               <div className="mb-4">
-                <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Road Width (Meters)</label>
-                <select
-                  value={selectedRoadWidth}
-                  onChange={(e) => setSelectedRoadWidth(e.target.value)}
-                  className="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="All">Any Road Width</option>
-                  <option value="12">12 Meters</option>
-                  <option value="18">18 Meters</option>
-                  <option value="24">24 Meters</option>
-                  <option value="30">30 Meters</option>
-                  <option value="60">60+ Meters (Arterial)</option>
-                </select>
-              </div>
-
-              {/* Price Per Sq.Yd Min/Max */}
-              <div className="mb-4">
-                <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Price / Sq.Yd (₹)</label>
+                <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">
+                  {activeTab === 'apartments'
+                    ? 'Built-up Area (Sq.Ft / Sq.Yd)'
+                    : activeTab === 'agricultural'
+                    ? 'Land Extent (Acres / Sq.Yds)'
+                    : 'Plot Area (Sq.Yds)'}
+                </label>
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="number"
-                    placeholder="Min ₹"
-                    value={minPricePerSqYd}
-                    onChange={(e) => setMinPricePerSqYd(e.target.value)}
-                    className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
-                  <input
-                    type="number"
-                    placeholder="Max ₹"
-                    value={maxPricePerSqYd}
-                    onChange={(e) => setMaxPricePerSqYd(e.target.value)}
-                    className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Plot Area Min/Max */}
-              <div className="mb-4">
-                <label className="block text-xs font-extrabold text-slate-700 uppercase mb-2">Plot Area (Sq.Yds)</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="number"
-                    placeholder="Min sq.yd"
+                    placeholder="Min"
                     value={minAreaSqYd}
                     onChange={(e) => setMinAreaSqYd(e.target.value)}
                     className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   />
                   <input
                     type="number"
-                    placeholder="Max sq.yd"
+                    placeholder="Max"
                     value={maxAreaSqYd}
                     onChange={(e) => setMaxAreaSqYd(e.target.value)}
                     className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -702,16 +854,18 @@ export default function BuyProperty() {
                 </div>
               </div>
 
-              {/* Corner Plot Only Toggle */}
-              <label className="flex items-center gap-2 cursor-pointer pt-2 border-t border-slate-100">
-                <input
-                  type="checkbox"
-                  checked={cornerOnly}
-                  onChange={(e) => setCornerOnly(e.target.checked)}
-                  className="rounded text-blue-600 focus:ring-blue-500 h-4 w-4"
-                />
-                <span className="text-xs font-bold text-slate-700">Corner Plots Only</span>
-              </label>
+              {/* Corner Plot Only Toggle (Plots only) */}
+              {(activeTab === 'all' || activeTab === 'lps_plots' || activeTab === 'open_plots' || activeTab === '2nd_pooling' || activeTab === 'ravela_airport') && (
+                <label className="flex items-center gap-2 cursor-pointer pt-2 border-t border-slate-100">
+                  <input
+                    type="checkbox"
+                    checked={cornerOnly}
+                    onChange={(e) => setCornerOnly(e.target.checked)}
+                    className="rounded text-blue-600 focus:ring-blue-500 h-4 w-4"
+                  />
+                  <span className="text-xs font-bold text-slate-700">Corner Plots Only</span>
+                </label>
+              )}
             </div>
           </div>
 
