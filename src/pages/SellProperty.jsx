@@ -383,25 +383,72 @@ export default function SellProperty() {
             </Link>
           </div>
         </div>
-      </div>
 
-      {/* 2. CATEGORY TABS (From image copy 9) */}
-      <div className="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2 overflow-x-auto py-3 no-scrollbar">
-            {categoryTabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 ${
-                  activeTab === tab.id
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30 ring-2 ring-blue-300'
-                    : 'bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 border border-slate-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+        {/* Cascading Location & Property Type Dropdowns Row (Identical to Buy Page) */}
+        <div className="max-w-7xl mx-auto mt-6 pt-5 border-t border-white/15">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            {/* 1. State */}
+            <SearchableSelect
+              label="State"
+              variant="dark"
+              value={formData.state}
+              onChange={handleStateSelect}
+              options={stateOptions}
+              searchPlaceholder="Search state..."
+            />
+
+            {/* 2. District */}
+            <SearchableSelect
+              label="District"
+              variant="dark"
+              value={formData.district}
+              onChange={handleDistrictSelect}
+              options={districtOptions}
+              searchPlaceholder="Search district..."
+            />
+
+            {/* 3. Constituency */}
+            <SearchableSelect
+              label="Constituency"
+              variant="dark"
+              value={formData.constituency}
+              onChange={handleConstituencySelect}
+              options={constituencyOptions}
+              searchPlaceholder="Search constituency..."
+            />
+
+            {/* 4. Location (Urban / Rural) */}
+            <SearchableSelect
+              label="Location (Urban / Rural)"
+              variant="dark"
+              value={formData.locationType}
+              onChange={handleLocationTypeSelect}
+              options={[
+                { value: 'Urban', label: 'Urban (Towns / City)' },
+                { value: 'Rural', label: 'Rural (Villages / Mandals)' },
+              ]}
+              searchPlaceholder="Urban or Rural..."
+            />
+
+            {/* 5. Town / Locality / Village */}
+            <SearchableSelect
+              label="Town / Locality / Village"
+              variant="dark"
+              value={formData.locality}
+              onChange={handleLocalitySelect}
+              options={localityOptions.length > 0 ? localityOptions : [formData.constituency]}
+              searchPlaceholder="Search 1 Town, Ponnur, Thullur..."
+            />
+
+            {/* 6. Property Type */}
+            <SearchableSelect
+              label="Property Type"
+              variant="dark"
+              value={activeTab}
+              onChange={setActiveTab}
+              options={PROPERTY_TYPES.map((pt) => ({ value: pt.id, label: pt.label }))}
+              searchPlaceholder="Search property type..."
+            />
           </div>
         </div>
       </div>
@@ -451,6 +498,10 @@ export default function SellProperty() {
                     bedrooms: '2 BHK',
                     bathrooms: '2',
                     floorNumber: '',
+                    furnishing: 'Semi-Furnished',
+                    houseType: 'Independent House',
+                    commercialType: 'Commercial Plot',
+                    totalPriceDirect: '',
                     road1Facing: 'East',
                     road1Width: '18 Meters',
                     road2Facing: '',
