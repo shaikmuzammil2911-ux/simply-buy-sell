@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { amaravatiVillages, propertyCategories } from '../data/mockData';
+import SearchableSelect from '../components/SearchableSelect';
 import {
   PROPERTY_TYPES,
   getStates,
@@ -245,13 +246,32 @@ export default function BuyProperty() {
       if (minAreaSqYd && pArea < Number(minAreaSqYd)) return false;
       if (maxAreaSqYd && pArea > Number(maxAreaSqYd)) return false;
 
-      // Text search
+      // Universal Text Search (matches anything: plot code, title, village, locality, constituency, district, category, facing, owner, description)
       if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase();
-        const code = (p.plotCode || p.apcrdaPlotCode || p.id || '').toLowerCase();
-        const title = (p.title || '').toLowerCase();
-        const vill = (p.village || '').toLowerCase();
-        if (!code.includes(q) && !title.includes(q) && !vill.includes(q)) return false;
+        const q = searchTerm.toLowerCase().trim();
+        const searchableText = [
+          p.plotCode,
+          p.apcrdaPlotCode,
+          p.id,
+          p.title,
+          p.village,
+          p.locality,
+          p.localityName,
+          loc.constituency,
+          loc.district,
+          loc.locationType,
+          p.category,
+          p.propertyCategory,
+          p.facing,
+          p.roadWidth,
+          p.priceDisplay,
+          p.description,
+          p.ownerName,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!searchableText.includes(q)) return false;
       }
 
       return true;
@@ -415,93 +435,103 @@ export default function BuyProperty() {
           </div>
         </div>
 
-        {/* Cascading Location & Property Type Dropdowns Row: State -> District -> Constituency -> Urban/Rural -> Locality -> Property Type */}
-        <div className="max-w-7xl mx-auto mt-6 pt-5 border-t border-white/15 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          {/* 1. State */}
+        {/* Cascading Location & Property Type Dropdowns Row + Universal Search Box */}
+        <div className="max-w-7xl mx-auto mt-6 pt-5 border-t border-white/15 space-y-3">
+          {/* Universal Instant Search Box */}
           <div className="relative">
-            <label className="block text-[11px] font-bold text-blue-200 uppercase mb-1">State</label>
-            <select
+            <Search className="w-4 h-4 text-blue-200 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search anything: 1 Town, 2 Town, Ponnur, Thullur, Plot Code, Facing, Apartment, Open Plot..."
+              className="w-full bg-white/15 hover:bg-white/20 focus:bg-white focus:text-slate-900 text-white placeholder-blue-100/80 focus:placeholder-slate-400 font-semibold text-xs sm:text-sm rounded-xl pl-10 pr-10 py-3 border border-white/30 focus:outline-none focus:ring-2 focus:ring-white/60 transition-all"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-blue-200 hover:text-white bg-white/10 rounded-full p-1"
+                title="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            {/* 1. State */}
+            <SearchableSelect
+              label="State"
+              variant="dark"
               value={selectedState}
-              onChange={(e) => handleStateChange(e.target.value)}
-              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-xs sm:text-sm rounded-xl px-3 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
-            >
-              {stateOptions.map((st) => (
-                <option key={st} value={st} className="text-slate-800">{st}</option>
-              ))}
-            </select>
-          </div>
+              onChange={handleStateChange}
+              options={stateOptions}
+              searchPlaceholder="Search state..."
+            />
 
-          {/* 2. District */}
-          <div className="relative">
-            <label className="block text-[11px] font-bold text-blue-200 uppercase mb-1">District</label>
-            <select
+            {/* 2. District */}
+            <SearchableSelect
+              label="District"
+              variant="dark"
               value={selectedDistrict}
-              onChange={(e) => handleDistrictChange(e.target.value)}
-              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-xs sm:text-sm rounded-xl px-3 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
-            >
-              {districtOptions.map((dist) => (
-                <option key={dist} value={dist} className="text-slate-800">{dist}</option>
-              ))}
-            </select>
-          </div>
+              onChange={handleDistrictChange}
+              options={districtOptions}
+              searchPlaceholder="Search district..."
+            />
 
-          {/* 3. Constituency (e.g. Guntur West, Guntur East, Ponnur, Tadikonda, Mangalagiri) */}
-          <div className="relative">
-            <label className="block text-[11px] font-bold text-blue-200 uppercase mb-1">Constituency</label>
-            <select
+            {/* 3. Constituency */}
+            <SearchableSelect
+              label="Constituency"
+              variant="dark"
               value={selectedConstituency}
-              onChange={(e) => handleConstituencyChange(e.target.value)}
-              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-xs sm:text-sm rounded-xl px-3 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
-            >
-              <option value="All" className="text-slate-800">All Constituencies</option>
-              {constituencyOptions.map((c) => (
-                <option key={c} value={c} className="text-slate-800">{c}</option>
-              ))}
-            </select>
-          </div>
+              onChange={handleConstituencyChange}
+              options={[
+                { value: 'All', label: 'All Constituencies' },
+                ...constituencyOptions.map((c) => ({ value: c, label: c })),
+              ]}
+              searchPlaceholder="Search constituency..."
+            />
 
-          {/* 4. Location (Urban / Rural) */}
-          <div className="relative">
-            <label className="block text-[11px] font-bold text-blue-200 uppercase mb-1">Location (Urban / Rural)</label>
-            <select
+            {/* 4. Location (Urban / Rural) */}
+            <SearchableSelect
+              label="Location (Urban / Rural)"
+              variant="dark"
               value={locationType}
-              onChange={(e) => handleLocationTypeChange(e.target.value)}
-              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-xs sm:text-sm rounded-xl px-3 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
-            >
-              <option value="All" className="text-slate-800">All (Urban & Rural)</option>
-              <option value="Urban" className="text-slate-800">Urban (Towns / City)</option>
-              <option value="Rural" className="text-slate-800">Rural (Villages / Mandals)</option>
-            </select>
-          </div>
+              onChange={handleLocationTypeChange}
+              options={[
+                { value: 'All', label: 'All (Urban & Rural)' },
+                { value: 'Urban', label: 'Urban (Towns / City)' },
+                { value: 'Rural', label: 'Rural (Villages / Mandals)' },
+              ]}
+              searchPlaceholder="Urban or Rural..."
+            />
 
-          {/* 5. Town / Locality / Village (e.g. 1 Town, 2 Town, Ponnur Town, Thullur) */}
-          <div className="relative">
-            <label className="block text-[11px] font-bold text-blue-200 uppercase mb-1">Town / Locality / Village</label>
-            <select
+            {/* 5. Town / Locality / Village (with Search Box!) */}
+            <SearchableSelect
+              label="Town / Locality / Village"
+              variant="dark"
               value={selectedLocality}
-              onChange={(e) => setSelectedLocality(e.target.value)}
-              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-xs sm:text-sm rounded-xl px-3 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
-            >
-              <option value="All" className="text-slate-800">All Localities</option>
-              {localityOptions.map((loc) => (
-                <option key={loc} value={loc} className="text-slate-800">{loc}</option>
-              ))}
-            </select>
-          </div>
+              onChange={setSelectedLocality}
+              options={[
+                { value: 'All', label: 'All Localities' },
+                ...localityOptions.map((loc) => ({ value: loc, label: loc })),
+              ]}
+              searchPlaceholder="Search 1 Town, Ponnur, Thullur..."
+            />
 
-          {/* 6. Property Type Dropdown */}
-          <div className="relative">
-            <label className="block text-[11px] font-bold text-blue-200 uppercase mb-1">Property Type</label>
-            <select
+            {/* 6. Property Type Dropdown */}
+            <SearchableSelect
+              label="Property Type"
+              variant="dark"
               value={activeTab}
-              onChange={(e) => setActiveTab(e.target.value)}
-              className="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-xs sm:text-sm rounded-xl px-3 py-2.5 border border-white/25 focus:ring-2 focus:ring-white/40 focus:outline-none cursor-pointer"
-            >
-              <option value="all" className="text-slate-800">All Property Types</option>
-              {PROPERTY_TYPES.map((pt) => (
-                <option key={pt.id} value={pt.id} className="text-slate-800">{pt.label}</option>
-              ))}
-            </select>
+              onChange={setActiveTab}
+              options={[
+                { value: 'all', label: 'All Property Types' },
+                ...PROPERTY_TYPES.map((pt) => ({ value: pt.id, label: pt.label })),
+              ]}
+              searchPlaceholder="Search property type..."
+            />
           </div>
         </div>
       </div>

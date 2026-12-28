@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { amaravatiVillages } from '../data/mockData';
+import SearchableSelect from '../components/SearchableSelect';
 import {
   PROPERTY_TYPES,
   getStates,
@@ -486,32 +487,24 @@ export default function SellProperty() {
                     </div>
 
                     {/* District */}
-                    <div>
-                      <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">District *</label>
-                      <select
-                        value={formData.district}
-                        onChange={(e) => handleDistrictSelect(e.target.value)}
-                        className="w-full text-xs font-semibold px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                      >
-                        {districtOptions.map((d) => (
-                          <option key={d} value={d}>{d}</option>
-                        ))}
-                      </select>
-                    </div>
+                    <SearchableSelect
+                      label="District *"
+                      variant="light"
+                      value={formData.district}
+                      onChange={handleDistrictSelect}
+                      options={districtOptions}
+                      searchPlaceholder="Search district..."
+                    />
 
                     {/* Constituency */}
-                    <div>
-                      <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Constituency *</label>
-                      <select
-                        value={formData.constituency}
-                        onChange={(e) => handleConstituencySelect(e.target.value)}
-                        className="w-full text-xs font-semibold px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                      >
-                        {constituencyOptions.map((c) => (
-                          <option key={c} value={c}>{c}</option>
-                        ))}
-                      </select>
-                    </div>
+                    <SearchableSelect
+                      label="Constituency *"
+                      variant="light"
+                      value={formData.constituency}
+                      onChange={handleConstituencySelect}
+                      options={constituencyOptions}
+                      searchPlaceholder="Search constituency..."
+                    />
 
                     {/* Location Type: Urban / Rural */}
                     <div>
@@ -527,22 +520,14 @@ export default function SellProperty() {
                     </div>
 
                     {/* Locality / Town / Village */}
-                    <div>
-                      <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Town / Locality / Village *</label>
-                      <select
-                        value={formData.locality}
-                        onChange={(e) => handleLocalitySelect(e.target.value)}
-                        className="w-full text-xs font-semibold px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                      >
-                        {localityOptions.length > 0 ? (
-                          localityOptions.map((loc) => (
-                            <option key={loc} value={loc}>{loc}</option>
-                          ))
-                        ) : (
-                          <option value={formData.constituency}>{formData.constituency}</option>
-                        )}
-                      </select>
-                    </div>
+                    <SearchableSelect
+                      label="Town / Locality / Village *"
+                      variant="light"
+                      value={formData.locality}
+                      onChange={handleLocalitySelect}
+                      options={localityOptions.length > 0 ? localityOptions : [formData.constituency]}
+                      searchPlaceholder="Search 1 Town, Ponnur, Thullur..."
+                    />
 
                     {/* Property Type */}
                     <div>
