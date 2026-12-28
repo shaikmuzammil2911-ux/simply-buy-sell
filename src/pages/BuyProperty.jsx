@@ -496,30 +496,8 @@ export default function BuyProperty() {
           </div>
         </div>
 
-        {/* Cascading Location & Property Type Dropdowns Row + Universal Search Box */}
-        <div className="max-w-7xl mx-auto mt-6 pt-5 border-t border-white/15 space-y-3">
-          {/* Universal Instant Search Box */}
-          <div className="relative">
-            <Search className="w-4 h-4 text-blue-200 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search anything: 1 Town, 2 Town, Ponnur, Thullur, Plot Code, Facing, Apartment, Open Plot..."
-              className="w-full bg-white/15 hover:bg-white/20 focus:bg-white focus:text-slate-900 text-white placeholder-blue-100/80 focus:placeholder-slate-400 font-semibold text-xs sm:text-sm rounded-xl pl-10 pr-10 py-3 border border-white/30 focus:outline-none focus:ring-2 focus:ring-white/60 transition-all"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-blue-200 hover:text-white bg-white/10 rounded-full p-1"
-                title="Clear search"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
+        {/* Cascading Location & Property Type Dropdowns Row */}
+        <div className="max-w-7xl mx-auto mt-6 pt-5 border-t border-white/15">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             {/* 1. State */}
             <SearchableSelect
@@ -876,7 +854,7 @@ export default function BuyProperty() {
               <Search className="w-4 h-4 text-slate-400 ml-2" />
               <input
                 type="text"
-                placeholder="Search Plot Code (e.g. 27-814-4042) or Village..."
+                placeholder="Search anything: Plot Code, 1 Town, Ponnur, Thullur, Apartment..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none"

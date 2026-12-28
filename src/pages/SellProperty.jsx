@@ -65,10 +65,14 @@ export default function SellProperty() {
     plotType: 'Residential', // Residential | Commercial
     village: 'Thullur',
 
-    // Apartment / House optional fields
+    // Apartment / House / Commercial fields
     bedrooms: '2 BHK',
     bathrooms: '2',
     floorNumber: '',
+    furnishing: 'Semi-Furnished',
+    houseType: 'Independent House',
+    commercialType: 'Commercial Plot',
+    totalPriceDirect: '',
 
     // Road 1
     road1Facing: 'East',
@@ -170,15 +174,20 @@ export default function SellProperty() {
 
   // Dynamic Total Price Calculation
   const calculatedTotalPrice = React.useMemo(() => {
-    const area = parseFloat(formData.totalAreaSqYds) || 0;
-    const rate = parseFloat(formData.pricePerSqYd) || 0;
-    const total = area * rate;
+    const isDirectPriceCat =
+      activeTab === 'apartments' ||
+      activeTab === 'houses' ||
+      activeTab === 'commercial' ||
+      activeTab === 'agricultural';
+    const total = isDirectPriceCat
+      ? parseFloat(formData.totalPriceDirect) || 0
+      : (parseFloat(formData.totalAreaSqYds) || 0) * (parseFloat(formData.pricePerSqYd) || 0);
     if (!total) return null;
     if (total >= 10000000) {
       return `₹${(total / 10000000).toFixed(2)} Crores (₹${total.toLocaleString('en-IN')})`;
     }
     return `₹${(total / 100000).toFixed(2)} Lakhs (₹${total.toLocaleString('en-IN')})`;
-  }, [formData.totalAreaSqYds, formData.pricePerSqYd]);
+  }, [activeTab, formData.totalAreaSqYds, formData.pricePerSqYd, formData.totalPriceDirect]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -213,14 +222,32 @@ export default function SellProperty() {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    if (!formData.name || !formData.contactNumber || !formData.plotCode || !formData.totalAreaSqYds || !formData.pricePerSqYd) {
+    const isDirectPriceCat =
+      activeTab === 'apartments' ||
+      activeTab === 'houses' ||
+      activeTab === 'commercial' ||
+      activeTab === 'agricultural';
+
+    if (!formData.name || !formData.contactNumber || !formData.plotCode || !formData.totalAreaSqYds) {
       alert('Please fill all mandatory fields marked with an asterisk (*).');
+      return;
+    }
+    if (isDirectPriceCat && !formData.totalPriceDirect) {
+      alert('Please enter the Expected Total Price (*).');
+      return;
+    }
+    if (!isDirectPriceCat && !formData.pricePerSqYd) {
+      alert('Please enter the Expecting Price per Sq.Yd (*).');
       return;
     }
 
     const area = parseFloat(formData.totalAreaSqYds) || 200;
-    const rate = parseFloat(formData.pricePerSqYd) || 28000;
-    const totalPrice = area * rate;
+    const totalPrice = isDirectPriceCat
+      ? parseFloat(formData.totalPriceDirect) || 5000000
+      : area * (parseFloat(formData.pricePerSqYd) || 28000);
+    const rate = isDirectPriceCat
+      ? Math.round(totalPrice / area)
+      : parseFloat(formData.pricePerSqYd) || 28000;
     const newId = `SBS-PLOT-${Date.now().toString().slice(-6)}`;
 
     const priceDisplay =
@@ -234,23 +261,25 @@ export default function SellProperty() {
       activeTab === 'apartments'
         ? 'Apartment Flat'
         : activeTab === 'houses'
-        ? 'Individual House'
+        ? formData.houseType || 'Individual House'
         : activeTab === 'open_plots'
         ? 'Open Plot'
         : activeTab === 'commercial'
-        ? 'Commercial Property'
+        ? formData.commercialType || 'Commercial Property'
         : activeTab === 'agricultural'
         ? 'Agricultural Land'
         : `${formData.plotType} Plot`;
 
-    // Create property object matching AppContext & BuyProperty schema so it appears automatically in Buy
+    const areaUnit = activeTab === 'apartments' ? 'sq.ft' : activeTab === 'agricultural' ? 'Acres/Cents' : 'sq.yd';
+
+    // Create property object matching AppContext & BuyProperty schema so it appears automatically in Buy with all filters
     const newProperty = {
       id: newId,
       plotCode: formData.plotCode,
       apcrdaPlotCode: formData.plotCode,
       title: isAptOrHouse
-        ? `${formData.bedrooms} ${categoryLabel} (${area} sq.yd) | ${selectedLocalityName}`
-        : `${area} sq.yd ${formData.plotType} ${categoryLabel} | ${selectedLocalityName}`,
+        ? `${formData.bedrooms} ${categoryLabel} (${area} ${areaUnit}) | ${selectedLocalityName}`
+        : `${area} ${areaUnit} ${categoryLabel} | ${selectedLocalityName}`,
       category: categoryLabel,
       propertyCategory: activeTab,
       type:
@@ -270,16 +299,19 @@ export default function SellProperty() {
       locality: `${selectedLocalityName}, ${formData.constituency}, ${formData.district}`,
       plotSizeSqYd: area,
       extentSqYds: area,
-      area: `${area} sq.yd`,
+      area: `${area} ${areaUnit}`,
       price: totalPrice,
       priceDisplay,
       pricePerSqYd: rate,
       facing: formData.road1Facing,
-      roadWidth: formData.road1Width,
-      cornerPlot: Boolean(formData.road2Facing),
+      roadWidth: activeTab === 'apartments' ? undefined : formData.road1Width,
+      cornerPlot: !isAptOrHouse && Boolean(formData.road2Facing),
       bedrooms: isAptOrHouse ? formData.bedrooms : undefined,
       bathrooms: isAptOrHouse ? formData.bathrooms : undefined,
-      floorNumber: activeTab === 'apartments' ? formData.floorNumber : undefined,
+      floorNumber: isAptOrHouse ? formData.floorNumber : undefined,
+      furnishing: activeTab === 'apartments' ? formData.furnishing : undefined,
+      houseType: activeTab === 'houses' ? formData.houseType : undefined,
+      commercialType: activeTab === 'commercial' ? formData.commercialType : undefined,
       saleType: formData.saleType,
       agreementTime: formData.agreementTime,
       postedBy: formData.postedBy,
@@ -544,11 +576,26 @@ export default function SellProperty() {
                     </div>
                   </div>
 
-                  {/* Dynamic Fields for Apartment Flats / Individual Houses */}
+                  {/* Dynamic Fields for Apartment Flats / Individual Houses / Commercial */}
                   {(activeTab === 'apartments' || activeTab === 'houses') && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-3 border-t border-blue-200/70">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5 pt-3 border-t border-blue-200/70">
+                      {activeTab === 'houses' && (
+                        <div>
+                          <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">House Type *</label>
+                          <select
+                            name="houseType"
+                            value={formData.houseType}
+                            onChange={handleChange}
+                            className="w-full text-xs font-semibold px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                          >
+                            <option value="Independent House">Independent House</option>
+                            <option value="Duplex House">Duplex House</option>
+                            <option value="Villa">Villa</option>
+                          </select>
+                        </div>
+                      )}
                       <div>
-                        <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Bedrooms (BHK)</label>
+                        <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Bedrooms (BHK) *</label>
                         <select
                           name="bedrooms"
                           value={formData.bedrooms}
@@ -562,7 +609,7 @@ export default function SellProperty() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Bathrooms</label>
+                        <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Bathrooms *</label>
                         <select
                           name="bathrooms"
                           value={formData.bathrooms}
@@ -575,6 +622,21 @@ export default function SellProperty() {
                           <option value="4+">4+ Bathrooms</option>
                         </select>
                       </div>
+                      {activeTab === 'apartments' && (
+                        <div>
+                          <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Furnishing Status *</label>
+                          <select
+                            name="furnishing"
+                            value={formData.furnishing}
+                            onChange={handleChange}
+                            className="w-full text-xs font-semibold px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                          >
+                            <option value="Furnished">Fully Furnished</option>
+                            <option value="Semi-Furnished">Semi-Furnished</option>
+                            <option value="Unfurnished">Unfurnished</option>
+                          </select>
+                        </div>
+                      )}
                       <div>
                         <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">
                           {activeTab === 'apartments' ? 'Floor Number' : 'Total Floors'}
@@ -587,6 +649,25 @@ export default function SellProperty() {
                           onChange={handleChange}
                           className="w-full text-xs font-medium px-3 py-2 bg-white border border-slate-200 rounded-xl"
                         />
+                      </div>
+                    </div>
+                  )}
+
+                  {activeTab === 'commercial' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-3 border-t border-blue-200/70">
+                      <div>
+                        <label className="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">Commercial Type *</label>
+                        <select
+                          name="commercialType"
+                          value={formData.commercialType}
+                          onChange={handleChange}
+                          className="w-full text-xs font-semibold px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                        >
+                          <option value="Commercial Plot">Commercial Plot</option>
+                          <option value="Shop / Showroom">Shop / Showroom</option>
+                          <option value="Office Space">Office Space</option>
+                          <option value="Warehouse">Warehouse</option>
+                        </select>
                       </div>
                     </div>
                   )}
@@ -628,111 +709,139 @@ export default function SellProperty() {
                       />
                     </div>
 
-                    {/* Plot Code */}
+                    {/* Property Reference / Plot Code / Survey No */}
                     <div>
                       <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
-                        Plot Code *
+                        {activeTab === 'apartments'
+                          ? 'Apartment / Flat Name & No *'
+                          : activeTab === 'houses'
+                          ? 'House Name / Door No *'
+                          : activeTab === 'commercial'
+                          ? 'Property / Building Name *'
+                          : activeTab === 'agricultural'
+                          ? 'Survey Number *'
+                          : activeTab === 'open_plots'
+                          ? 'Plot / Survey Number *'
+                          : 'Plot Code *'}
                       </label>
                       <input
                         type="text"
                         name="plotCode"
                         required
-                        placeholder="e.g. 27-814-4042 or LPS-THU-R-0412"
+                        placeholder={
+                          activeTab === 'apartments'
+                            ? 'e.g. Sai Residency, Flat 302'
+                            : activeTab === 'houses'
+                            ? 'e.g. D.No 4-12-8, Sri Nilayam'
+                            : activeTab === 'open_plots'
+                            ? 'e.g. Plot 42, Sy.No 118/2'
+                            : 'e.g. 27-814-4042 or LPS-THU-R-0412'
+                        }
                         value={formData.plotCode}
                         onChange={handleChange}
                         className="w-full text-xs font-bold text-blue-900 px-3.5 py-2.5 bg-blue-50/50 border border-blue-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
                       />
                     </div>
 
-                    {/* Plot Type */}
-                    <div>
-                      <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
-                        Classification *
-                      </label>
-                      <select
-                        name="plotType"
-                        value={formData.plotType}
-                        onChange={handleChange}
-                        className="w-full text-xs font-semibold px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                      >
-                        <option value="Residential">Residential</option>
-                        <option value="Commercial">Commercial</option>
-                      </select>
-                    </div>
+                    {/* Classification (For Plots only) */}
+                    {(activeTab === 'lps_plots' || activeTab === '2nd_pooling' || activeTab === 'ravela_airport' || activeTab === 'open_plots') && (
+                      <div>
+                        <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                          Classification *
+                        </label>
+                        <select
+                          name="plotType"
+                          value={formData.plotType}
+                          onChange={handleChange}
+                          className="w-full text-xs font-semibold px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                        >
+                          <option value="Residential">Residential</option>
+                          <option value="Commercial">Commercial</option>
+                        </select>
+                      </div>
+                    )}
 
                     {/* Facing & Road Width (Meters) - Road 1 */}
                     <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-3">
                       <div className="text-xs font-black text-slate-800 uppercase flex items-center justify-between">
-                        <span>Road 1 (Primary) *</span>
+                        <span>{activeTab === 'apartments' ? 'Flat Facing *' : 'Facing & Road Access *'}</span>
                         <span className="text-[10px] text-blue-600 font-bold">Mandatory</span>
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Facing</label>
-                          <select
-                            name="road1Facing"
-                            value={formData.road1Facing}
-                            onChange={handleChange}
-                            className="w-full text-xs bg-white border border-slate-200 rounded-lg p-2 focus:ring-2 focus:ring-blue-500"
-                          >
-                            <option value="East">East</option>
-                            <option value="North">North</option>
-                            <option value="West">West</option>
-                            <option value="South">South</option>
-                            <option value="North-East">North-East</option>
-                            <option value="South-East">South-East</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Road Width</label>
-                          <select
-                            name="road1Width"
-                            value={formData.road1Width}
-                            onChange={handleChange}
-                            className="w-full text-xs bg-white border border-slate-200 rounded-lg p-2 focus:ring-2 focus:ring-blue-500"
-                          >
-                            <option value="12 Meters">12 Meters</option>
-                            <option value="18 Meters">18 Meters</option>
-                            <option value="24 Meters">24 Meters</option>
-                            <option value="30 Meters">30 Meters</option>
-                            <option value="60 Meters">60+ Meters</option>
-                          </select>
-                        </div>
+                      <div className={`grid ${activeTab === 'apartments' ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
+                        {activeTab !== 'agricultural' && (
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Facing</label>
+                            <select
+                              name="road1Facing"
+                              value={formData.road1Facing}
+                              onChange={handleChange}
+                              className="w-full text-xs bg-white border border-slate-200 rounded-lg p-2 focus:ring-2 focus:ring-blue-500"
+                            >
+                              <option value="East">East</option>
+                              <option value="North">North</option>
+                              <option value="West">West</option>
+                              <option value="South">South</option>
+                              <option value="North-East">North-East</option>
+                              <option value="South-East">South-East</option>
+                            </select>
+                          </div>
+                        )}
+                        {activeTab !== 'apartments' && (
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                              {activeTab === 'agricultural' ? 'Road Access Width' : 'Road Width'}
+                            </label>
+                            <select
+                              name="road1Width"
+                              value={formData.road1Width}
+                              onChange={handleChange}
+                              className="w-full text-xs bg-white border border-slate-200 rounded-lg p-2 focus:ring-2 focus:ring-blue-500"
+                            >
+                              <option value="12 Meters">12 Meters</option>
+                              <option value="18 Meters">18 Meters</option>
+                              <option value="24 Meters">24 Meters</option>
+                              <option value="30 Meters">30 Meters</option>
+                              <option value="60 Meters">60+ Meters</option>
+                            </select>
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    {/* Road 2 (Optional Corner Road) */}
-                    <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
-                      <div className="text-xs font-bold text-slate-700 uppercase flex items-center justify-between">
-                        <span>Road 2 (Corner / Optional)</span>
-                        <span className="text-[10px] text-slate-400">Optional</span>
+                    {/* Road 2 (Optional Corner Road - Plots only) */}
+                    {(activeTab === 'lps_plots' || activeTab === '2nd_pooling' || activeTab === 'ravela_airport' || activeTab === 'open_plots') && (
+                      <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
+                        <div className="text-xs font-bold text-slate-700 uppercase flex items-center justify-between">
+                          <span>Road 2 (Corner / Optional)</span>
+                          <span className="text-[10px] text-slate-400">Optional</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <select
+                            name="road2Facing"
+                            value={formData.road2Facing}
+                            onChange={handleChange}
+                            className="w-full text-xs bg-white border border-slate-200 rounded-lg p-2"
+                          >
+                            <option value="">No Second Road</option>
+                            <option value="North">North Facing</option>
+                            <option value="East">East Facing</option>
+                            <option value="South">South Facing</option>
+                            <option value="West">West Facing</option>
+                          </select>
+                          <select
+                            name="road2Width"
+                            value={formData.road2Width}
+                            onChange={handleChange}
+                            className="w-full text-xs bg-white border border-slate-200 rounded-lg p-2"
+                          >
+                            <option value="">Width</option>
+                            <option value="12 Meters">12 Meters</option>
+                            <option value="18 Meters">18 Meters</option>
+                            <option value="24 Meters">24 Meters</option>
+                          </select>
+                        </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <select
-                          name="road2Facing"
-                          value={formData.road2Facing}
-                          onChange={handleChange}
-                          className="w-full text-xs bg-white border border-slate-200 rounded-lg p-2"
-                        >
-                          <option value="">No Second Road</option>
-                          <option value="North">North Facing</option>
-                          <option value="East">East Facing</option>
-                          <option value="South">South Facing</option>
-                          <option value="West">West Facing</option>
-                        </select>
-                        <select
-                          name="road2Width"
-                          value={formData.road2Width}
-                          onChange={handleChange}
-                          className="w-full text-xs bg-white border border-slate-200 rounded-lg p-2"
-                        >
-                          <option value="">Width</option>
-                          <option value="12 Meters">12 Meters</option>
-                          <option value="18 Meters">18 Meters</option>
-                          <option value="24 Meters">24 Meters</option>
-                        </select>
-                      </div>
-                    </div>
+                    )}
                   </div>
 
                   {/* RIGHT COLUMN FIELDS */}
@@ -740,39 +849,65 @@ export default function SellProperty() {
                     {/* Total Area */}
                     <div>
                       <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
-                        Total Area (Sq.Yards) *
+                        {activeTab === 'apartments'
+                          ? 'Built-up Area (Sq.Ft) *'
+                          : activeTab === 'agricultural'
+                          ? 'Land Extent (Acres / Cents) *'
+                          : 'Total Area (Sq.Yards) *'}
                       </label>
                       <input
                         type="number"
                         name="totalAreaSqYds"
                         required
-                        placeholder="e.g. 200"
+                        placeholder={activeTab === 'apartments' ? 'e.g. 1250' : activeTab === 'agricultural' ? 'e.g. 2.5' : 'e.g. 200'}
                         value={formData.totalAreaSqYds}
                         onChange={handleChange}
                         className="w-full text-xs font-medium px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
                       />
                     </div>
 
-                    {/* Expecting Price per Sq.Yd */}
-                    <div>
-                      <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
-                        Expecting Price per Sq.Yd (₹) *
-                      </label>
-                      <input
-                        type="number"
-                        name="pricePerSqYd"
-                        required
-                        placeholder="e.g. 48000"
-                        value={formData.pricePerSqYd}
-                        onChange={handleChange}
-                        className="w-full text-xs font-medium px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                      />
-                      {calculatedTotalPrice && (
-                        <div className="text-[11px] font-black text-emerald-700 mt-1 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                          Total Expected Price: {calculatedTotalPrice}
-                        </div>
-                      )}
-                    </div>
+                    {/* Expecting Price */}
+                    {(activeTab === 'apartments' || activeTab === 'houses' || activeTab === 'commercial' || activeTab === 'agricultural') ? (
+                      <div>
+                        <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                          Expected Total Price (₹) *
+                        </label>
+                        <input
+                          type="number"
+                          name="totalPriceDirect"
+                          required
+                          placeholder="e.g. 6500000"
+                          value={formData.totalPriceDirect}
+                          onChange={handleChange}
+                          className="w-full text-xs font-medium px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                        />
+                        {calculatedTotalPrice && (
+                          <div className="text-[11px] font-black text-emerald-700 mt-1 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                            Formatted Price: {calculatedTotalPrice}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="block text-xs font-extrabold text-slate-700 uppercase mb-1">
+                          Expecting Price per Sq.Yd (₹) *
+                        </label>
+                        <input
+                          type="number"
+                          name="pricePerSqYd"
+                          required
+                          placeholder="e.g. 48000"
+                          value={formData.pricePerSqYd}
+                          onChange={handleChange}
+                          className="w-full text-xs font-medium px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                        />
+                        {calculatedTotalPrice && (
+                          <div className="text-[11px] font-black text-emerald-700 mt-1 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                            Total Expected Price: {calculatedTotalPrice}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Agreement Time */}
                     <div>
